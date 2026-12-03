@@ -1,0 +1,92 @@
+
+#SLOT FILLING USING RNN
+
+import tensorflow as tf
+import numpy as np
+import matplotlib.pyplot as plt
+from tensorflow.keras.preprocessing.text import Tokenizer
+from tensorflow.keras.preprocessing.sequence import pad_sequences
+from sklearn.model_selection import train_test_split
+
+# 1. Generate sample sentences and slot labels
+sentences = [
+    "book flight to delhi", "book flight to mumbai",
+    "find hotel in pune", "find hotel in delhi",
+    "play music by arijit", "play music by shreya",
+    "weather in nagpur", "weather in mumbai",
+    "book flight to pune", "find hotel in mumbai",
+    "play music by arijit", "weather in delhi"
+] * 20
+
+labels = [
+    "O O O B-city", "O O O B-city",
+    "O O O B-city", "O O O B-city",
+    "O O O B-artist", "O O O B-artist",
+    "O O B-city", "O O B-city",
+    "O O O B-city", "O O O B-city",
+    "O O O B-artist", "O O B-city"
+] * 20
+
+# Actual dataset loading (optional):
+# Use an annotated slot-filling dataset such as ATIS.
+# Load its sentences and token-level slot labels here.
+
+# 2. Tokenize words and slot labels
+tokenizer = Tokenizer(filters='')
+tokenizer.fit_on_texts(sentences)
+X = pad_sequences(tokenizer.texts_to_sequences(sentences),
+                  padding='post')
+
+label_tokenizer = Tokenizer(filters='')
+label_tokenizer.fit_on_texts(labels)
+Y = pad_sequences(label_tokenizer.texts_to_sequences(labels),
+                  maxlen=X.shape[1], padding='post')
+
+# 3. Split dataset
+X_train, X_test, Y_train, Y_test = train_test_split(
+    X, Y, test_size=0.2, random_state=42
+)
+
+# 4. Create RNN model
+model = tf.keras.Sequential([
+    tf.keras.layers.Embedding(len(tokenizer.word_index)+1, 32),
+    tf.keras.layers.SimpleRNN(64, return_sequences=True),
+    tf.keras.layers.Dense(len(label_tokenizer.word_index)+1,
+                          activation='softmax')
+])
+
+# 5. Compile model
+model.compile(optimizer='adam',
+              loss='sparse_categorical_crossentropy',
+              metrics=['accuracy'])
+
+# 6. Train model
+model.fit(X_train, Y_train, epochs=30,
+          batch_size=16, validation_split=0.2, verbose=0)
+
+# 7. Evaluate model
+loss, accuracy = model.evaluate(X_test, Y_test, verbose=0)
+print("Token-level Accuracy:", accuracy * 100, "%")
+
+# 8. Predict slots for a sentence
+sentence = "book flight to delhi"
+seq = pad_sequences(tokenizer.texts_to_sequences([sentence]),
+                    maxlen=X.shape[1], padding='post')
+
+pred = model.predict(seq, verbose=0)
+pred_labels = np.argmax(pred, axis=-1)[0]
+
+reverse_labels = {v: k for k, v in label_tokenizer.word_index.items()}
+print("\nSentence:", sentence)
+print("Predicted slots:",
+      [reverse_labels.get(i, 'O') for i in pred_labels[:4]])
+
+# 9. Plot training accuracy
+plt.plot(model.history.history['accuracy'], label='Training')
+plt.plot(model.history.history['val_accuracy'], label='Validation')
+plt.title("RNN Slot Filling Accuracy")
+plt.xlabel("Epochs")
+plt.ylabel("Accuracy")
+plt.legend()
+plt.grid()
+plt.show()
