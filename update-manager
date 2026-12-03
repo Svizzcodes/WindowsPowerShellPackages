@@ -1,0 +1,94 @@
+
+# EXTRA: MARKET BASKET ANALYSIS USING ASSOCIATION RULES
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+from itertools import combinations
+from collections import Counter
+
+# 1. Generate sample transaction dataset
+transactions = [
+    ['Bread', 'Milk', 'Butter'],
+    ['Bread', 'Milk'],
+    ['Bread', 'Butter'],
+    ['Milk', 'Butter'],
+    ['Bread', 'Milk', 'Butter', 'Eggs'],
+    ['Bread', 'Eggs'],
+    ['Milk', 'Eggs'],
+    ['Bread', 'Milk', 'Eggs'],
+    ['Bread', 'Milk', 'Butter'],
+    ['Milk', 'Butter', 'Eggs'],
+    ['Bread', 'Milk'],
+    ['Bread', 'Butter', 'Eggs'],
+    ['Milk', 'Butter'],
+    ['Bread', 'Milk', 'Butter'],
+    ['Bread', 'Eggs'],
+    ['Milk', 'Eggs'],
+    ['Bread', 'Milk', 'Eggs'],
+    ['Bread', 'Butter'],
+    ['Milk', 'Butter'],
+    ['Bread', 'Milk', 'Butter']
+]
+
+# Actual dataset loading (optional):
+# df = pd.read_csv('/content/transactions.csv')
+# transactions = df['Items'].dropna().apply(
+#     lambda x: x.split(',')
+# ).tolist()
+
+# 2. Count item frequencies
+item_counts = Counter(item for t in transactions for item in set(t))
+total = len(transactions)
+
+print("Total Transactions:", total)
+print("\nItem Frequencies:")
+print(item_counts)
+
+# 3. Calculate association rules
+rules = []
+
+for a, b in combinations(item_counts.keys(), 2):
+    count_ab = sum(a in t and b in t for t in transactions)
+    support = count_ab / total
+    confidence = count_ab / item_counts[a]
+    lift = confidence / (item_counts[b] / total)
+
+    rules.append([a, b, support, confidence, lift])
+
+    # Reverse direction
+    confidence = count_ab / item_counts[b]
+    lift = confidence / (item_counts[a] / total)
+    rules.append([b, a, support, confidence, lift])
+
+# 4. Display association rules
+result = pd.DataFrame(
+    rules, columns=['Antecedent', 'Consequent',
+                    'Support', 'Confidence', 'Lift']
+)
+
+result = result.sort_values('Lift', ascending=False)
+
+print("\nTop Association Rules:")
+print(result.head(10).round(3).to_string(index=False))
+
+# 5. Generate recommendation
+item = 'Bread'
+recommendations = result[result['Antecedent'] == item]
+
+print("\nRecommendations after buying", item)
+print(recommendations[['Consequent', 'Confidence', 'Lift']].round(3))
+
+# 6. Visualize top association rules
+top = result.head(10)
+
+plt.figure(figsize=(9, 5))
+plt.bar(top['Antecedent'] + ' → ' + top['Consequent'],
+        top['Confidence'])
+plt.title("Top 10 Association Rules")
+plt.xlabel("Association Rules")
+plt.ylabel("Confidence")
+plt.xticks(rotation=45)
+plt.grid(axis='y')
+plt.tight_layout()
+plt.show()
