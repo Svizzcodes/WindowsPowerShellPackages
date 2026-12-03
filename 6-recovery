@@ -1,75 +1,57 @@
-#Hyperparameter Tuning and Model Optimization
+
+# PRACTICAL 6: HANDWRITTEN DIGIT RECOGNITION USING CNN
+
 import tensorflow as tf
 import numpy as np
 import matplotlib.pyplot as plt
-from sklearn.datasets import make_classification
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler
 
-# 1. Generate dataset
-X, y = make_classification(n_samples=1000, n_features=10,
-                           n_informative=6, random_state=42)
+# 1. Load MNIST dataset
+(x_train, y_train), (x_test, y_test) = tf.keras.datasets.mnist.load_data()
 
 # Actual dataset loading (optional):
-# import pandas as pd
-# df = pd.read_csv('/content/your_dataset.csv')
-# X = pd.get_dummies(df.drop('target', axis=1)).astype(float).values
-# y = df['target'].values
+# x_train = np.load('/content/x_train.npy')
+# y_train = np.load('/content/y_train.npy')
+# x_test = np.load('/content/x_test.npy')
+# y_test = np.load('/content/y_test.npy')
 
-# 2. Split and normalize
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y
-)
+# 2. Preprocess images
+x_train = x_train.reshape(-1, 28, 28, 1) / 255.0
+x_test = x_test.reshape(-1, 28, 28, 1) / 255.0
 
-scaler = StandardScaler()
-X_train = scaler.fit_transform(X_train)
-X_test = scaler.transform(X_test)
+# 3. Create CNN model
+model = tf.keras.Sequential([
+    tf.keras.layers.Input(shape=(28, 28, 1)),
+    tf.keras.layers.Conv2D(32, (3, 3), activation='relu'),
+    tf.keras.layers.MaxPooling2D((2, 2)),
+    tf.keras.layers.Conv2D(64, (3, 3), activation='relu'),
+    tf.keras.layers.MaxPooling2D((2, 2)),
+    tf.keras.layers.Flatten(),
+    tf.keras.layers.Dense(64, activation='relu'),
+    tf.keras.layers.Dense(10, activation='softmax')
+])
 
-# 3. Experiment with hyperparameters
-configs = [
-    (0.001, 16, 32, 'relu', 'adam'),
-    (0.01, 32, 64, 'relu', 'adam'),
-    (0.0001, 16, 64, 'tanh', 'adam'),
-    (0.001, 32, 64, 'tanh', 'sgd')
-]
+# 4. Compile model
+model.compile(optimizer='adam',
+              loss='sparse_categorical_crossentropy',
+              metrics=['accuracy'])
 
-results = []
+model.summary()
 
-for lr, batch, units, activation, optimizer in configs:
-    model = tf.keras.Sequential([
-        tf.keras.layers.Input(shape=(10,)),
-        tf.keras.layers.Dense(units, activation=activation),
-        tf.keras.layers.Dense(16, activation=activation),
-        tf.keras.layers.Dense(1, activation='sigmoid')
-    ])
+# 5. Train model
+model.fit(x_train, y_train, epochs=5, batch_size=64,
+          validation_split=0.1, verbose=1)
 
-    opt = (tf.keras.optimizers.Adam(learning_rate=lr)
-           if optimizer == 'adam'
-           else tf.keras.optimizers.SGD(learning_rate=lr))
+# 6. Evaluate model
+loss, accuracy = model.evaluate(x_test, y_test, verbose=0)
+print("Test Accuracy:", round(accuracy * 100, 2), "%")
 
-    model.compile(optimizer=opt,
-                  loss='binary_crossentropy',
-                  metrics=['accuracy'])
+# 7. Display prediction
+pred = model.predict(x_test[:1], verbose=0)
+print("Predicted Digit:", np.argmax(pred))
+print("Actual Digit:", y_test[0])
 
-    history = model.fit(
-        X_train, y_train,
-        epochs=30, batch_size=batch,
-        validation_data=(X_test, y_test), verbose=0
-    )
-
-    results.append(max(history.history['val_accuracy']))
-    print(optimizer, "LR:", lr, "Batch:", batch,
-          "Units:", units, "Activation:", activation,
-          "Accuracy:", round(results[-1] * 100, 2), "%")
-
-# 4. Plot comparison
-labels = ['Adam-ReLU', 'Adam-ReLU-2',
-          'Adam-Tanh', 'SGD-Tanh']
-
-plt.bar(labels, results)
-plt.title("Hyperparameter Tuning Comparison")
-plt.ylabel("Validation Accuracy")
-plt.xticks(rotation=20)
-plt.ylim(0, 1)
-plt.grid(axis='y')
+# 8. Visualize predicted digit
+plt.imshow(x_test[0].reshape(28, 28), cmap='gray')
+plt.title("Predicted Digit: " + str(np.argmax(pred)))
+plt.axis('off')
 plt.show()
