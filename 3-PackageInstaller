@@ -1,0 +1,76 @@
+
+import tensorflow as tf
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.datasets import make_classification
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
+
+# 1. Generate classification dataset
+X, y = make_classification(n_samples=1000, n_features=6,
+                           n_informative=4, n_redundant=0,
+                           random_state=42)
+
+df = pd.DataFrame(X, columns=['Age', 'Income', 'Score',
+                              'Balance', 'Usage', 'Tenure'])
+df['target'] = y
+
+# Actual dataset loading (optional):
+# df = pd.read_csv('/content/your_dataset.csv')
+# X = pd.get_dummies(df.drop('target', axis=1)).astype(float)
+# y = df['target'].values
+
+# 2. Split dataset
+X = df.drop('target', axis=1)
+y = df['target']
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42, stratify=y
+)
+
+# 3. Normalize data
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# 4. Create Deep Feed Forward Network
+model = tf.keras.Sequential([
+    tf.keras.layers.Input(shape=(6,)),
+    tf.keras.layers.Dense(32, activation='relu'),
+    tf.keras.layers.Dense(16, activation='relu'),
+    tf.keras.layers.Dense(1, activation='sigmoid')
+])
+
+# 5. Compile and train
+model.compile(optimizer='adam',
+              loss='binary_crossentropy',
+              metrics=['accuracy'])
+
+model.fit(X_train, y_train, epochs=30, batch_size=32,
+          validation_split=0.2, verbose=0)
+
+# 6. Predict and evaluate
+pred = (model.predict(X_test, verbose=0) > 0.5).astype(int).flatten()
+
+print("Accuracy:", accuracy_score(y_test, pred))
+print("Confusion Matrix:\n", confusion_matrix(y_test, pred))
+print("Classification Report:\n",
+      classification_report(y_test, pred))
+
+# 7. Plot confusion matrix
+cm = confusion_matrix(y_test, pred)
+plt.imshow(cm, cmap='Blues')
+plt.title("Confusion Matrix")
+plt.xlabel("Predicted")
+plt.ylabel("Actual")
+plt.xticks([0, 1])
+plt.yticks([0, 1])
+
+for i in range(2):
+    for j in range(2):
+        plt.text(j, i, cm[i, j], ha='center', va='center')
+
+plt.colorbar()
+plt.show()
