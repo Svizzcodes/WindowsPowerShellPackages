@@ -1,0 +1,79 @@
+
+import tensorflow as tf
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_squared_error
+
+# 1. Generate housing dataset
+np.random.seed(42)
+df = pd.DataFrame({
+    'area': np.random.randint(500, 4000, 1000),
+    'bedrooms': np.random.randint(1, 6, 1000),
+    'bathrooms': np.random.randint(1, 4, 1000),
+    'age': np.random.randint(1, 30, 1000)
+})
+
+df['price'] = (df.area * 3000 + df.bedrooms * 500000 +
+               df.bathrooms * 300000 - df.age * 20000 +
+               np.random.normal(0, 300000, 1000))
+
+# Actual dataset loading (optional):
+# df = pd.read_csv('/content/Housing.csv')
+
+# 2. Split and normalize
+X = df.drop('price', axis=1)
+y = df[['price']]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+sx, sy = StandardScaler(), StandardScaler()
+X_train = sx.fit_transform(X_train)
+X_test = sx.transform(X_test)
+y_train = sy.fit_transform(y_train)
+
+# 3. Create models with different regularization techniques
+def create_model(reg=None, dropout=False):
+    model = tf.keras.Sequential([
+        tf.keras.layers.Input(shape=(4,)),
+        tf.keras.layers.Dense(64, activation='relu',
+                              kernel_regularizer=reg),
+        tf.keras.layers.Dropout(0.3) if dropout else tf.keras.layers.Activation('linear'),
+        tf.keras.layers.Dense(32, activation='relu',
+                              kernel_regularizer=reg),
+        tf.keras.layers.Dense(1)
+    ])
+    model.compile(optimizer='adam', loss='mse')
+    return model
+
+# 4. Train baseline, L1, L2 and Dropout models
+models = {
+    'Baseline': create_model(),
+    'L1': create_model(tf.keras.regularizers.l1(0.001)),
+    'L2': create_model(tf.keras.regularizers.l2(0.001)),
+    'Dropout': create_model(dropout=True)
+}
+
+results = {}
+
+for name, model in models.items():
+    model.fit(X_train, y_train, epochs=60, batch_size=32, verbose=0)
+    pred = model.predict(X_test, verbose=0)
+    results[name] = mean_squared_error(
+        y_test, sy.inverse_transform(pred)
+    )
+
+# 5. Compare performance
+for name, error in results.items():
+    print(name, "MSE:", round(error, 2))
+
+# 6. Plot comparison
+plt.bar(results.keys(), results.values())
+plt.title("Comparison of Regularization Techniques")
+plt.ylabel("Mean Squared Error")
+plt.xlabel("Model")
+plt.show()
