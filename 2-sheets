@@ -1,0 +1,70 @@
+
+import tensorflow as tf
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_absolute_error, mean_squared_error
+
+# 1. Generate housing dataset
+np.random.seed(42)
+df = pd.DataFrame({
+    'area': np.random.randint(500, 4000, 500),
+    'bedrooms': np.random.randint(1, 6, 500),
+    'bathrooms': np.random.randint(1, 4, 500),
+    'age': np.random.randint(1, 30, 500)
+})
+
+df['price'] = (df['area'] * 3000 + df['bedrooms'] * 500000 +
+               df['bathrooms'] * 300000 - df['age'] * 20000 +
+               np.random.normal(0, 200000, 500))
+
+# Actual dataset loading (optional):
+# df = pd.read_csv('/content/Housing.csv')
+
+# 2. Split data
+X = df.drop('price', axis=1)
+y = df[['price']]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+# 3. Normalize data
+sx, sy = StandardScaler(), StandardScaler()
+X_train = sx.fit_transform(X_train)
+X_test = sx.transform(X_test)
+y_train = sy.fit_transform(y_train)
+
+# 4. Create Deep Feed Forward Network
+model = tf.keras.Sequential([
+    tf.keras.layers.Input(shape=(4,)),
+    tf.keras.layers.Dense(64, activation='relu'),
+    tf.keras.layers.Dense(32, activation='relu'),
+    tf.keras.layers.Dense(1)
+])
+
+# 5. Compile and train
+model.compile(optimizer='adam', loss='mse', metrics=['mae'])
+model.fit(X_train, y_train, epochs=100, batch_size=32,
+          validation_split=0.2, verbose=0)
+
+# 6. Predict
+pred = sy.inverse_transform(model.predict(X_test, verbose=0)).flatten()
+actual = y_test.values.flatten()
+
+# 7. Evaluate
+print("MAE:", mean_absolute_error(actual, pred))
+print("MSE:", mean_squared_error(actual, pred))
+print("RMSE:", np.sqrt(mean_squared_error(actual, pred)))
+
+# 8. Plot Actual vs Predicted prices
+plt.scatter(actual, pred, alpha=0.6)
+plt.plot([actual.min(), actual.max()],
+         [actual.min(), actual.max()], 'r--')
+plt.xlabel("Actual Prices")
+plt.ylabel("Predicted Prices")
+plt.title("Actual vs Predicted House Prices")
+plt.grid()
+plt.show()
